@@ -1,0 +1,210 @@
+name: Android APK & AAB Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Apna Hisab Android APK & AAB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses and install SDK 36 components
+        shell: bash
+        run: |
+          set -euo pipefail
+          { yes || true; } | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Install npm dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "package-lock.json" ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Type-check and build web application
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run lint
+          npm run build
+
+      - name: Synchronize Capacitor Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx cap sync android
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Verify Gradle configuration and wrapper
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --version --no-daemon --stacktrace
+
+      - name: Run Android unit tests
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apna-hisab-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Validate release signing secrets
+        id: signing_check
+        shell: bash
+        env:
+          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          HAS_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          set -euo pipefail
+          set +x
+          if [ "${HAS_KEYSTORE}" = "true" ] && [ "${HAS_STORE_PASS}" = "true" ] && [ "${HAS_KEY_ALIAS}" = "true" ] && [ "${HAS_KEY_PASS}" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets detected. Signed Release APK and AAB will be built."
+          elif [ "${HAS_KEYSTORE}" = "false" ] && [ "${HAS_STORE_PASS}" = "false" ] && [ "${HAS_KEY_ALIAS}" = "false" ] && [ "${HAS_KEY_PASS}" = "false" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) are not configured yet. Skipping signed Release APK and AAB build."
+          else
+            echo "::error::Incomplete release signing secrets configured. You must set all 4 secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
+
+      - name: Decode and validate Android release keystore securely
+        if: steps.signing_check.outputs.ready == 'true'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          set +x
+          KEYSTORE_TMP="${{ runner.temp }}/apna-hisab-release.jks"
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 --decode > "${KEYSTORE_TMP}"
+          if [ ! -s "${KEYSTORE_TMP}" ]; then
+            echo "::error::Decoded keystore file is empty. Verify ANDROID_KEYSTORE_BASE64 secret encoding."
+            exit 1
+          fi
+          chmod 600 "${KEYSTORE_TMP}"
+          keytool -list \
+            -keystore "${KEYSTORE_TMP}" \
+            -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -alias "${ANDROID_KEY_ALIAS}" >/dev/null
+
+      - name: Build Signed Release APK and Release AAB
+        if: steps.signing_check.outputs.ready == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/apna-hisab-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+
+      - name: Verify Release APK and AAB signatures
+        if: steps.signing_check.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+          jarsigner -verify -verbose:summary android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Clean up decoded keystore
+        if: always()
+        shell: bash
+        run: rm -f "${{ runner.temp }}/apna-hisab-release.jks"
+
+      - name: Read Android version metadata
+        id: app_version
+        if: steps.signing_check.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_CODE=$(grep -E '^\s*versionCode\s*=' android/app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          VERSION_NAME=$(grep -E '^\s*versionName\s*=' android/app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*"([^"]+)".*/\1/')
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=v${VERSION_NAME}-build${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Signed Release APK to GitHub Releases
+        if: steps.signing_check.outputs.ready == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.app_version.outputs.release_tag }}
+          VERSION_NAME: ${{ steps.app_version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          APK_ASSET="Apna-Hisab-Plus-v${VERSION_NAME}-b${VERSION_CODE}-release.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "${APK_ASSET}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${APK_ASSET}" android/app/build/outputs/bundle/release/app-release.aab --clobber
+          else
+            gh release create "${TAG}" "${APK_ASSET}" android/app/build/outputs/bundle/release/app-release.aab \
+              --title "Apna Hisab Plus v${VERSION_NAME} (Build ${VERSION_CODE})" \
+              --notes "Signed release update for com.apnahisab.app (v${VERSION_NAME}, versionCode ${VERSION_CODE})."
+          fi
+
+      - name: Upload Signed Release APK artifact
+        if: steps.signing_check.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apna-hisab-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Signed Release AAB artifact
+        if: steps.signing_check.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apna-hisab-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
