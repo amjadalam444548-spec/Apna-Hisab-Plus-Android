@@ -1,20 +1,20 @@
-# Apna Hisab Plus (`com.apnahisab.app`) — Complete Production Android & GitHub Actions Project
+# Apna Hisab Plus (`com.apnahisabplus.app`) — Complete Production Android & GitHub Actions Project
 
 Complete **Apna Hisab Plus** React + TypeScript + Vite + Capacitor Android project preserving the green-and-orange UI, original green-and-white shield logo, 10 languages (Urdu, English, Arabic, Hindi, Bengali, Turkish, Indonesian, Malay, French, Spanish), separate Savings vs Expense accounting, 6+2 accounting tools, Savings Map, JSON backup/restore, owner-only update management, Kotlin DSL Android Gradle build system, helper build scripts, and GitHub Actions APK/AAB workflows.
 
 ## Verified Stack & Build Versions
 
-- **Application ID / Package**: `com.apnahisab.app`
-- **Android Version**: `versionName "1.1.0"` · `versionCode 2`
-- **Node.js**: `22.x`
+- **Application ID / Package**: `com.apnahisabplus.app`
+- **Android Version**: `versionName "1.0.0.1"` · `versionCode 2`
+- **Node.js**: `20.x`
 - **React / Vite / TypeScript**: React `19.0.1` · Vite `8.x` · TypeScript `7.x`
 - **Capacitor Android**: `@capacitor/core` / `@capacitor/android` / `@capacitor/cli` `^8.6.3`
-- **JDK**: `21` (Temurin)
+- **JDK**: `17` (Temurin)
 - **Gradle Wrapper**: `8.14.3` (`android/gradle/wrapper/gradle-wrapper.jar`)
 - **Android Gradle Plugin (AGP)**: `8.13.0`
 - **Kotlin Gradle Plugin**: `2.0.21`
-- **Android SDK**: `compileSdk 36` · `targetSdk 36` · `minSdk 24`
-- **Main Activity**: `android/app/src/main/java/com/apnahisab/app/MainActivity.kt`
+- **Android SDK**: `compileSdk 35` · `targetSdk 35` · `minSdk 24`
+- **Main Activity**: `android/app/src/main/java/com/apnahisabplus/app/MainActivity.kt`
 
 ---
 
@@ -65,7 +65,7 @@ git push -u origin main
 3. Go to **Actions → Generate Android Release Keystore → Run workflow**.
 4. Download the `apna-hisab-release-keystore` artifact to obtain `apna-hisab-release.jks` (alias: `apnahisab`), back it up securely offline, and delete the workflow run artifact.
 
-**Option B — Locally with `keytool` (JDK 21)**:
+**Option B — Locally with `keytool` (JDK 17)**:
 ```bash
 keytool -genkeypair -v -storetype JKS \
   -keystore apna-hisab-release.jks \
@@ -97,7 +97,7 @@ Add all 4 secrets in **GitHub → Settings → Secrets and variables → Actions
 
 ---
 
-## Local Build Commands (JDK 21 + Android SDK 36)
+## Local Build Commands (JDK 17 + Android SDK 35)
 
 ```bash
 npm ci
