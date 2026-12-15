@@ -1,4 +1,4 @@
-package com.apnahisab.app
+package com.apnahisabplus.app
 
 import com.getcapacitor.BridgeActivity
 

@@ -14,8 +14,8 @@ buildscript {
 
 extra.apply {
     set("minSdkVersion", 24)
-    set("compileSdkVersion", 36)
-    set("targetSdkVersion", 36)
+    set("compileSdkVersion", 35)
+    set("targetSdkVersion", 35)
     set("androidxActivityVersion", "1.11.0")
     set("androidxAppCompatVersion", "1.7.1")
     set("androidxCoordinatorLayoutVersion", "1.3.0")

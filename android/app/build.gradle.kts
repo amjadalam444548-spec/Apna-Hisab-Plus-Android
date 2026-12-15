@@ -6,15 +6,15 @@ plugins {
 }
 
 android {
-    namespace = "com.apnahisab.app"
+    namespace = "com.apnahisabplus.app"
     compileSdk = rootProject.extra["compileSdkVersion"] as Int
 
     defaultConfig {
-        applicationId = "com.apnahisab.app"
+        applicationId = "com.apnahisabplus.app"
         minSdk = rootProject.extra["minSdkVersion"] as Int
         targetSdk = rootProject.extra["targetSdkVersion"] as Int
         versionCode = 2
-        versionName = "1.1.0"
+        versionName = "1.0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")

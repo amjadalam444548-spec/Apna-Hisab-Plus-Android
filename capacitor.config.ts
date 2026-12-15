@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.apnahisab.app',
+  appId: 'com.apnahisabplus.app',
   appName: 'Apna Hisab Plus',
   webDir: 'dist',
   server: {

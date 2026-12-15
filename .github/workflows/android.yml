@@ -33,12 +33,12 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Accept Android SDK licenses and install SDK 36 components
+      - name: Accept Android SDK licenses and install SDK 35 components
         shell: bash
         run: |
           set -euo pipefail
           { yes || true; } | sdkmanager --licenses
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Install npm dependencies
         shell: bash
@@ -151,7 +151,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
           jarsigner -verify -verbose:summary android/app/build/outputs/bundle/release/app-release.aab
 
       - name: Clean up decoded keystore
@@ -188,7 +188,7 @@ jobs:
           else
             gh release create "${TAG}" "${APK_ASSET}" android/app/build/outputs/bundle/release/app-release.aab \
               --title "Apna Hisab Plus v${VERSION_NAME} (Build ${VERSION_CODE})" \
-              --notes "Signed release update for com.apnahisab.app (v${VERSION_NAME}, versionCode ${VERSION_CODE})."
+              --notes "Signed release update for com.apnahisabplus.app (v${VERSION_NAME}, versionCode ${VERSION_CODE})."
           fi
 
       - name: Upload Signed Release APK artifact
